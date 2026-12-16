@@ -297,6 +297,50 @@
             letter-spacing: 0.2em;
         }
 
+        .inv-review-card {
+            margin-top: auto;
+            padding: 16px 18px;
+            border: 1px solid #e5e7eb;
+            border-left: 4px solid #FF2D55;
+            border-radius: 14px;
+            background: #f9fafb;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            position: relative;
+            z-index: 1;
+            break-inside: avoid;
+        }
+
+        .inv-review-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 490px;
+        }
+
+        .inv-review-copy strong {
+            color: #111;
+            font-size: 14px;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+
+        .inv-review-copy span {
+            color: #555;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .inv-review-qr {
+            width: 112px;
+            height: 112px;
+            flex: 0 0 112px;
+            object-fit: contain;
+            background: #fff;
+        }
+
         .invoice-preview-wrapper { 
             width: 100%; 
             display: flex; 
