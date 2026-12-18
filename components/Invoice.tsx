@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { ServiceOrder, PaymentStatus } from '../types';
 import { Wrench } from 'lucide-react';
@@ -7,16 +6,46 @@ interface InvoiceProps {
   os: ServiceOrder;
 }
 
+const safeMoney = (val: any): string => {
+  const n = typeof val === 'number' ? val : parseFloat(String(val || 0).replace(',', '.')) || 0;
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+const safeDate = (val: any): string => {
+  try {
+    const d = val ? new Date(val) : new Date();
+    return isNaN(d.getTime()) ? new Date().toLocaleDateString('pt-BR') : d.toLocaleDateString('pt-BR');
+  } catch {
+    return new Date().toLocaleDateString('pt-BR');
+  }
+};
+
 const Invoice: React.FC<InvoiceProps> = ({ os }) => {
-  const totalItems = os.items.length + (os.laborValue > 0 ? 1 : 0);
+  if (!os) return null;
+
+  // Ensure all items with description or price are displayed cleanly
+  const rawItems = Array.isArray(os.items) ? os.items : [];
+  const validItems = rawItems
+    .filter(item => item && (String(item.description || '').trim() !== '' || Number(item.unitPrice || 0) > 0 || Number(item.quantity || 0) > 0))
+    .map((item, idx) => ({
+      ...item,
+      description: String(item.description || '').trim() || `SERVIÃ‡O MECÃ‚NICO #${idx + 1}`,
+      quantity: Number(item.quantity) || 1,
+      unitPrice: Number(item.unitPrice) || 0
+    }));
+
+  const laborValue = Number(os.laborValue) || 0;
+  const totalItems = validItems.length + (laborValue > 0 ? 1 : 0);
   
   let densityClass = '';
   if (totalItems > 18) densityClass = 'micro-mode';
   else if (totalItems > 10) densityClass = 'compact-mode';
 
+  const computedTotal = Number(os.totalValue) || (validItems.reduce((acc, it) => acc + (it.quantity * it.unitPrice), 0) + laborValue);
+
   return (
     <div className={`kaen-invoice-render ${densityClass}`}>
-      <div className="inv-watermark">KAEN MECÂNICA</div>
+      <div className="inv-watermark">KAEN MECÃ‚NICA</div>
       
       {/* Header */}
       <div className="inv-header">
@@ -25,15 +54,15 @@ const Invoice: React.FC<InvoiceProps> = ({ os }) => {
             <Wrench size={36} />
           </div>
           <div className="inv-company-info">
-            <h1>Auto Mecânica Kaen</h1>
+            <h1>Auto MecÃ¢nica Kaen</h1>
             <p>Rua Joaquim Marques Alves, 765 - Registro/SP</p>
             <p>Celular / WhatsApp: (13) 99689-2958</p>
           </div>
         </div>
         <div className="inv-os-info">
-          <h2>Ordem de Serviço</h2>
-          <p className="os-number">{os.osNumber}</p>
-          <p className="os-date">{new Date(os.createdAt).toLocaleDateString('pt-BR')}</p>
+          <h2>Ordem de ServiÃ§o</h2>
+          <p className="os-number">{String(os.osNumber || '000000')}</p>
+          <p className="os-date">{safeDate(os.createdAt)}</p>
         </div>
       </div>
 
@@ -41,27 +70,27 @@ const Invoice: React.FC<InvoiceProps> = ({ os }) => {
       <div className="inv-client-card">
         <div className="inv-info-group">
           <label>Cliente</label>
-          <span>{os.clientName}</span>
+          <span>{String(os.clientName || 'CLIENTE BALCÃƒO')}</span>
         </div>
         <div className="inv-info-group">
           <label>Telefone</label>
-          <span>{os.clientPhone || 'Não informado'}</span>
+          <span>{String(os.clientPhone || '(13) 99689-2958')}</span>
         </div>
         <div className="inv-info-group">
-          <label>Veículo</label>
-          <span>{os.vehicleModel}</span>
+          <label>VeÃ­culo</label>
+          <span>{String(os.vehicleModel || 'VEÃCULO DIVERSOS')}</span>
         </div>
         <div className="inv-info-group">
           <label>Placa</label>
-          <span>{os.vehiclePlate}</span>
+          <span>{String(os.vehiclePlate || 'SEM PLACA')}</span>
         </div>
         <div className="inv-info-group">
           <label>Kilometragem</label>
-          <span>{os.vehicleKm || '0'} KM</span>
+          <span>{String(os.vehicleKm || '0')} KM</span>
         </div>
         <div className="inv-info-group">
           <label>Garantia</label>
-          <span>90 Dias (Mão de Obra)</span>
+          <span>90 Dias (MÃ£o de Obra)</span>
         </div>
       </div>
 
@@ -70,39 +99,39 @@ const Invoice: React.FC<InvoiceProps> = ({ os }) => {
         <table className="invoice-table">
           <thead>
             <tr>
-              <th className="col-desc">Descrição Técnica do Serviço / Peça</th>
+              <th className="col-desc">DescriÃ§Ã£o TÃ©cnica do ServiÃ§o / PeÃ§a</th>
               <th className="col-qtd">Qtd</th>
-              <th className="col-unit">Unitário</th>
+              <th className="col-unit">UnitÃ¡rio</th>
               <th className="col-total">Total</th>
             </tr>
           </thead>
           <tbody>
-            {os.items.map((item, idx) => (
-              <tr key={idx}>
+            {validItems.map((item, idx) => (
+              <tr key={item.id || idx}>
                 <td className="col-desc">{item.description}</td>
                 <td className="col-qtd">{item.quantity}</td>
-                <td className="col-unit">R$ {item.unitPrice.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                <td className="col-total">R$ {(item.quantity * item.unitPrice).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                <td className="col-unit">R$ {safeMoney(item.unitPrice)}</td>
+                <td className="col-total">R$ {safeMoney(item.quantity * item.unitPrice)}</td>
               </tr>
             ))}
-            {os.laborValue > 0 && (
+            {laborValue > 0 && (
               <tr>
-                <td className="col-desc">SMR - Serviço de Manutenção Relatada</td>
+                <td className="col-desc">SMR - ServiÃ§o de ManutenÃ§Ã£o Relatada (MÃ£o de Obra)</td>
                 <td className="col-qtd">1</td>
-                <td className="col-unit">R$ {os.laborValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                <td className="col-total">R$ {os.laborValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                <td className="col-unit">R$ {safeMoney(laborValue)}</td>
+                <td className="col-total">R$ {safeMoney(laborValue)}</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
 
-      {/* Vistoria Fotográfica: Fotos Antes & Depois anexadas à Nota */}
-      {os.proofPhotos && os.proofPhotos.length > 0 && (
+      {/* Vistoria FotogrÃ¡fica: Fotos Antes & Depois anexadas Ã  Nota */}
+      {Array.isArray(os.proofPhotos) && os.proofPhotos.length > 0 && (
         <div className="mb-6 p-4 rounded-xl border border-zinc-200 bg-zinc-50/70">
           <div className="flex justify-between items-center mb-3">
             <span className="text-[9px] font-black uppercase tracking-wider text-zinc-700">
-              Vistoria Técnica & Registros Fotográficos (Entrada / Conclusão)
+              Vistoria TÃ©cnica & Registros FotogrÃ¡ficos (Entrada / ConclusÃ£o)
             </span>
             <span className="text-[8px] font-bold text-zinc-500 uppercase">
               {os.proofPhotos.length} Fotos Anexadas
@@ -111,12 +140,12 @@ const Invoice: React.FC<InvoiceProps> = ({ os }) => {
           <div className="grid grid-cols-4 gap-2">
             {os.proofPhotos.slice(0, 4).map((photo, i) => (
               <div key={photo.id || i} className="border border-zinc-300 rounded-lg overflow-hidden bg-white">
-                <img src={photo.url} alt={photo.label} className="w-full h-16 object-cover" referrerPolicy="no-referrer" />
+                <img src={photo.url} alt={photo.label || 'Foto'} className="w-full h-16 object-cover" referrerPolicy="no-referrer" />
                 <div className="p-1 bg-zinc-100 text-center">
                   <span className={`text-[7px] font-black uppercase px-1 py-0.2 rounded inline-block ${photo.type === 'AFTER' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                     {photo.type === 'AFTER' ? 'DEPOIS' : 'ANTES'}
                   </span>
-                  <p className="text-[7px] text-zinc-600 truncate mt-0.5">{photo.label}</p>
+                  <p className="text-[7px] text-zinc-600 truncate mt-0.5">{photo.label || 'Vistoria'}</p>
                 </div>
               </div>
             ))}
@@ -131,17 +160,31 @@ const Invoice: React.FC<InvoiceProps> = ({ os }) => {
             Financeiro: {os.paymentStatus === PaymentStatus.PAGO ? 'Documento Quitado' : 'Pagamento Pendente'}
           </div>
           <div className="inv-signature">
-            Declaro estar de acordo com os serviços prestados
+            Declaro estar de acordo com os serviÃ§os prestados
           </div>
         </div>
         <div className="inv-total-box">
           <label>Valor Total do Investimento</label>
-          <p className="total-value">R$ {os.totalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+          <p className="total-value">R$ {safeMoney(computedTotal)}</p>
         </div>
       </div>
 
+      <div className="inv-review-card">
+        <div className="inv-review-copy">
+          <strong>Como foi seu atendimento?</strong>
+          <span>Escaneie o QR Code e avalie a Kaen no Google. Sua opinião ajuda nossa oficina a melhorar.</span>
+        </div>
+        <img
+          className="inv-review-qr"
+          src="/images/google-review-qr.png"
+          alt="QR Code para avaliar a Kaen no Google"
+          width={112}
+          height={112}
+        />
+      </div>
+
       <div className="absolute bottom-8 left-0 w-full text-center opacity-30">
-        <p className="text-[9px] font-black uppercase tracking-[0.6em]">Auto Mecânica Kaen • Excelência em Performance • Registro/SP</p>
+        <p className="text-[9px] font-black uppercase tracking-[0.6em]">Auto MecÃ¢nica Kaen â€¢ ExcelÃªncia em Performance â€¢ Registro/SP</p>
       </div>
     </div>
   );
